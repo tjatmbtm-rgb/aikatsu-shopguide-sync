@@ -1,0 +1,47 @@
+name: sync
+
+# アイカツ！アンコール公式「取扱店舗」ページを取得し、本番 D1 へ同期する（15分おき）。
+# ページの再ビルドはせず、POST /api/sync でデータだけを更新する。
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+# 重複実行を防ぐ（前の回が終わるまで次を開始しない）
+concurrency:
+  group: aikatsu-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 前回の取得結果（data/shops.json）と座標キャッシュ（data/geocache.json）を引き継ぐ。
+      # - 取得件数が大きく減った回を中止する安全装置（fetch_shops.py の 5% 判定）に使う
+      # - 既知の住所は国土地理院APIを呼ばずキャッシュから引く（新規店舗のときだけ問い合わせる）
+      - name: Restore data (previous snapshot + geocode cache)
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: aikatsu-data-${{ github.run_id }}
+          restore-keys: |
+            aikatsu-data-
+
+      # 標準ライブラリのみ（pip install 不要）
+      - name: Fetch shops and sync
+        env:
+          AIKATSU_SYNC_URL: https://aikatsu-shopguide.pages.dev
+          AIKATSU_SYNC_TOKEN: ${{ secrets.AIKATSU_SYNC_TOKEN }}
+        run: python3 fetch_shops.py --sync --delay 0.3
