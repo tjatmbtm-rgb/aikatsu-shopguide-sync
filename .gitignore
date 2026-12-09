@@ -1,0 +1,5 @@
+# 実行のたびに変わる取得結果はコミットしない（Actions の cache で引き継ぐ）
+data/shops.json
+data/changes.json
+*.tmp
+__pycache__/
