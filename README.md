@@ -43,6 +43,13 @@ gh run view <run-id> -R tjatmbtm-rgb/aikatsu-shopguide-sync --log
 
 同期結果は https://aikatsu-shopguide.pages.dev/api/shops の `syncedAt` で確認できる。
 
+## 運用メモ
+
+- 実行結果（2026-12-09 初回テスト）: `success`、約2分30秒（取得だけで約140秒）。
+- GitHub の仕様で、**public リポジトリは60日間コミットなどの活動がないと定期実行が自動停止する**。
+  止まったときは Actions タブの「Enable workflow」で再開できる（`gh workflow enable sync.yml`）。
+- 定期実行は遅延することがある（GitHub の無料枠は数分〜十数分ずれる場合がある）。
+
 ## 注意
 
 - このリポジトリは public。トークン・秘密情報・内部パスは置かない。
