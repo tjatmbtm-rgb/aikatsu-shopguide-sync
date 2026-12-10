@@ -529,8 +529,15 @@ def main(argv=None):
             "added": final.get("added"),
             "changed": final.get("changed"),
             "removed": final.get("removed"),
+            "offline": final.get("offline"),
+            "offline_shops": final.get("offline_shops"),
             "recovered": final.get("recovered", len(recovered)),
             "recovered_shops": recovered,
+            # LINE通知の結果（定期実行の報告で使う。最終チャンクが通知を送る）
+            "line_configured": final.get("line_configured"),
+            "line_targets": final.get("line_targets"),
+            "line_notified": final.get("line_notified"),
+            "line_errors": final.get("line_errors"),
         }
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
