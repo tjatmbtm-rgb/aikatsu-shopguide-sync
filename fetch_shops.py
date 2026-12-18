@@ -487,13 +487,20 @@ def main(argv=None):
         CHUNK = 100
         chunks = [shops[i:i + CHUNK] for i in range(0, len(shops), CHUNK)] or [[]]
         run_id = snap["generatedAt"]
+        # サーバー側の急減・異常値ガード用に、今回の取得全体の店舗数・弾名あり数を毎チャンクに添える
+        run_total = len(shops)
+        run_with_cards = snap.get("withCards")
+        if run_with_cards is None:
+            run_with_cards = sum(1 for s in snap["shops"] if s.get("hasCards"))
+        post_url = url + "/api/sync" + ("?force=1" if args.force else "")
 
         if args.dry_run:
             sizes = [len(json.dumps({
                 "runId": run_id, "generatedAt": run_id, "source": snap["source"],
-                "chunk": i, "chunks": len(chunks), "shops": g
+                "chunk": i, "chunks": len(chunks), "shops": g,
+                "total": run_total, "withCards": run_with_cards, "force": bool(args.force)
             }, ensure_ascii=False).encode("utf-8")) for i, g in enumerate(chunks)]
-            print(json.dumps({"url": url + "/api/sync", "chunks": len(chunks),
+            print(json.dumps({"url": post_url, "chunks": len(chunks),
                               "shops": len(shops), "bytesTotal": sum(sizes),
                               "maxChunkBytes": max(sizes)}, ensure_ascii=False))
             return 0
@@ -505,8 +512,9 @@ def main(argv=None):
             payload = json.dumps({
                 "runId": run_id, "generatedAt": snap["generatedAt"], "source": snap["source"],
                 "chunk": i, "chunks": len(chunks), "shops": group,
+                "total": run_total, "withCards": run_with_cards, "force": bool(args.force),
             }, ensure_ascii=False).encode("utf-8")
-            req = urllib.request.Request(url + "/api/sync", data=payload, method="POST", headers={
+            req = urllib.request.Request(post_url, data=payload, method="POST", headers={
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + token,
                 "User-Agent": "aikatsu-shopguide-sync/1.0",
@@ -523,6 +531,8 @@ def main(argv=None):
         recovered = final.get("recovered_shops") or []
         summary = {
             "ok": all(r.get("ok") for r in results),
+            "skipped": final.get("skipped", False),
+            "reason": final.get("reason"),
             "syncedAt": final.get("syncedAt"),
             "total": final.get("total"),
             "withCards": final.get("withCards"),
