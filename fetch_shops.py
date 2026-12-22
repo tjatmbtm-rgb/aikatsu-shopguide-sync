@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import sys
 import time
 import unicodedata
@@ -486,7 +487,12 @@ def main(argv=None):
         } for s in snap["shops"]]
         CHUNK = 100
         chunks = [shops[i:i + CHUNK] for i in range(0, len(shops), CHUNK)] or [[]]
-        run_id = snap["generatedAt"]
+        # 同期1回ごとに一意な runId（例: sync_20261222T043857Z_a1b2c3）。
+        # サーバーは seen を run_seen:<runId> に分けて保存するので、同時に走った別の同期と混ざらない。
+        run_id = "sync_%s_%s" % (
+            datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"),
+            secrets.token_hex(3),
+        )
         # サーバー側の急減・異常値ガード用に、今回の取得全体の店舗数・弾名あり数を毎チャンクに添える
         run_total = len(shops)
         run_with_cards = snap.get("withCards")
@@ -531,6 +537,7 @@ def main(argv=None):
         recovered = final.get("recovered_shops") or []
         summary = {
             "ok": all(r.get("ok") for r in results),
+            "runId": final.get("runId"),
             "skipped": final.get("skipped", False),
             "reason": final.get("reason"),
             "syncedAt": final.get("syncedAt"),
@@ -541,6 +548,7 @@ def main(argv=None):
             "removed": final.get("removed"),
             "offline": final.get("offline"),
             "offline_shops": final.get("offline_shops"),
+            "offline_guard": final.get("offline_guard"),
             "recovered": final.get("recovered", len(recovered)),
             "recovered_shops": recovered,
             # LINE通知の結果（定期実行の報告で使う。最終チャンクが通知を送る）
@@ -548,6 +556,12 @@ def main(argv=None):
             "line_targets": final.get("line_targets"),
             "line_notified": final.get("line_notified"),
             "line_errors": final.get("line_errors"),
+            # ブラウザプッシュ通知の結果（2026-12-18 追加。LINEの通数を使わない）
+            "push_configured": final.get("push_configured"),
+            "push_targets": final.get("push_targets"),
+            "push_notified": final.get("push_notified"),
+            "push_errors": final.get("push_errors"),
+            "push_gone": final.get("push_gone"),
         }
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
